@@ -34,6 +34,7 @@ class TaskResponse(TaskBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    user_id: Optional[int] = None
     is_urgent: bool
     quadrant: str
     completed: bool

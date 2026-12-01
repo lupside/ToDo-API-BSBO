@@ -1,4 +1,4 @@
-# ToDo List API 2.0
+# ToDo List API 3.0
 
 API матрицы Эйзенхауэра на FastAPI, SQLAlchemy 2 и PostgreSQL (Supabase).
 
@@ -7,8 +7,9 @@ API матрицы Эйзенхауэра на FastAPI, SQLAlchemy 2 и PostgreS
 1. Создать окружение: `python -m venv venv`.
 2. Установить зависимости: `venv/Scripts/python -m pip install -r requirements.txt`.
 3. В локальном `.env` задать `DATABASE_URL="postgresql+asyncpg://user:password@host:6543/postgres"`.
-4. Для новой базы создать таблицы через `venv/Scripts/python test_connection.py`.
-5. Запустить `venv/Scripts/uvicorn main:app --reload`.
+4. В `.env` также задать случайный `SECRET_KEY` для подписи JWT (например, `python -c "import secrets; print(secrets.token_hex(32))"`).
+5. Для новой базы создать таблицы через `venv/Scripts/python test_connection.py`.
+6. Запустить `venv/Scripts/uvicorn main:app --reload`.
 
 Swagger: http://127.0.0.1:8000/docs. Пароли в Git не добавляются.
 
@@ -18,19 +19,19 @@ Swagger: http://127.0.0.1:8000/docs. Пароли в Git не добавляют
 |---|---|---|
 | GET | / | Информация об API |
 | GET | /health | Проверка соединения с БД |
-| GET | /api/v2/tasks | Все задачи |
-| GET | /api/v2/tasks/quadrant/{quadrant} | Квадрант Q1–Q4 |
-| GET | /api/v2/tasks/search?q=текст | Поиск, минимум два символа |
-| GET | /api/v2/tasks/status/{status} | completed или pending |
-| GET | /api/v2/tasks/{task_id} | Задача по ID |
-| GET | /api/v2/tasks/today | Задачи с дедлайном сегодня (UTC) |
-| POST | /api/v2/tasks/ | Создание, ответ 201 |
-| PUT | /api/v2/tasks/{task_id} | Частичное обновление |
-| PATCH | /api/v2/tasks/{task_id}/complete | Завершение |
-| DELETE | /api/v2/tasks/{task_id} | Удаление, ответ 200 с ID и названием |
-| GET | /api/v2/stats/ | Общая статистика |
-| GET | /api/v2/stats/deadlines | Сроки невыполненных задач |
-| GET | /api/v2/stats/timing | Счетчики соблюдения сроков |
+| GET | /api/v3/tasks | Все задачи |
+| GET | /api/v3/tasks/quadrant/{quadrant} | Квадрант Q1–Q4 |
+| GET | /api/v3/tasks/search?q=текст | Поиск, минимум два символа |
+| GET | /api/v3/tasks/status/{status} | completed или pending |
+| GET | /api/v3/tasks/{task_id} | Задача по ID |
+| GET | /api/v3/tasks/today | Задачи с дедлайном сегодня (UTC) |
+| POST | /api/v3/tasks/ | Создание, ответ 201 |
+| PUT | /api/v3/tasks/{task_id} | Частичное обновление |
+| PATCH | /api/v3/tasks/{task_id}/complete | Завершение |
+| DELETE | /api/v3/tasks/{task_id} | Удаление, ответ 200 с ID и названием |
+| GET | /api/v3/stats/ | Общая статистика |
+| GET | /api/v3/stats/deadlines | Сроки невыполненных задач |
+| GET | /api/v3/stats/timing | Счетчики соблюдения сроков |
 
 ## Дедлайн
 
@@ -63,3 +64,32 @@ APScheduler 3.10.4 запускается и останавливается вм
 создает новые таблицы, но не изменяет существующую схему.
 
 Автор: Александр Черевко.
+
+## Пользователи и доступ
+
+Регистрация: `POST /api/v3/auth/register` с `nickname`, `email`, `password`.
+Роль всегда USER. Пароль — от 6 символов, максимум 72 байта UTF-8, без нулевого символа.
+В БД хранится bcrypt-хеш. Вход: `POST /api/v3/auth/login` с form-полями
+`username` (email) и `password`. Полученный Bearer JWT действует 24 часа.
+В Swagger нажать Authorize и указать email и пароль.
+
+`GET /api/v3/auth/me` возвращает профиль. Все маршруты задач и статистики
+требуют авторизации. USER видит только свои задачи и счетчики, ADMIN — все.
+Обращение USER к чужой задаче возвращает 403, к отсутствующей — 404.
+Создаваемая задача всегда принадлежит текущему пользователю.
+
+`PATCH /api/v3/auth/change-password` принимает `old_password`, `new_password`
+и проверяет старый пароль. `GET /api/v3/admin/users` доступен только ADMIN
+и возвращает пользователей с `tasks_count`. Хеши паролей в ответы не включаются.
+Роль администратора назначается отдельно в учебной БД, через регистрацию ее получить нельзя.
+
+Три адреса самостоятельной работы из методички оставлены также в версии v2:
+`GET /api/v2/tasks/today`, `PATCH /api/v2/auth/change-password`,
+`GET /api/v2/admin/users`. Они используют те же проверки доступа.
+
+Для перехода существующей БД создана таблица `users`, добавлен nullable
+`tasks.user_id` с внешним ключом на `users.id`, `ON DELETE CASCADE` и индексом.
+Восемь исходных задач сохранены и распределены между двумя учебными USER.
+Для другой существующей базы этот переход нужно выполнить отдельно:
+`create_all` не добавляет столбцы в уже существующие таблицы. Для новой базы
+модели создают всю схему, включая связь пользователей и задач.

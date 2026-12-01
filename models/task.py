@@ -1,4 +1,5 @@
-from sqlalchemy import Boolean, Column, Date, DateTime, Integer, String, Text, case, cast
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, case, cast
+from sqlalchemy.orm import relationship
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.sql import func
 from .base import Base
@@ -9,6 +10,8 @@ class Task(Base):
     __tablename__ = 'tasks'
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), index=True, nullable=True)
+    owner = relationship('User', back_populates='tasks')
     title = Column(Text, nullable=False)
     description = Column(Text, nullable=True)
     is_important = Column(Boolean, nullable=False, default=False)
@@ -60,6 +63,6 @@ class Task(Base):
         return f"<Task(id={self.id}, title='{self.title}', quadrant='{self.quadrant}')>"
 
     def to_dict(self) -> dict:
-        fields = ('id', 'title', 'description', 'is_important', 'is_urgent', 'quadrant',
+        fields = ('id', 'user_id', 'title', 'description', 'is_important', 'is_urgent', 'quadrant',
                   'completed', 'created_at', 'completed_at', 'deadline_at', 'days_remaining', 'status_message')
         return {field: getattr(self, field) for field in fields}
