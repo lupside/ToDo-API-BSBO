@@ -41,6 +41,13 @@ async def get_tasks_by_status(status: str, db: AsyncSession = Depends(get_async_
     return (await db.execute(select(Task).where(Task.completed == (status == 'completed')).order_by(Task.id))).scalars().all()
 
 
+@router.get('/today', response_model=List[TaskResponse])
+async def get_tasks_due_today(db: AsyncSession = Depends(get_async_session)):
+    today = datetime.now(timezone.utc).date()
+    result = await db.execute(select(Task).where(Task.deadline_at == today).order_by(Task.id))
+    return result.scalars().all()
+
+
 @router.get('/{task_id}', response_model=TaskResponse)
 async def get_task_by_id(task_id: int, db: AsyncSession = Depends(get_async_session)):
     task = await db.get(Task, task_id)
@@ -87,6 +94,7 @@ async def complete_task(task_id: int, db: AsyncSession = Depends(get_async_sessi
     task = await get_task_by_id(task_id, db)
     task.completed = True
     task.completed_at = datetime.now(timezone.utc)
+    task.update_quadrant()
     await db.commit()
     await db.refresh(task)
     return task
